@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DaFz AI</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Sora:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #7c6af7;
+    --accent2: #f76ac8;
+    --text: #e8e6f0;
+    --muted: #5a5870;
+    --user-bg: #1a1730;
+    --ai-bg: #13131c;
+  }
+  body {
+    font-family: 'Sora', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background:
+      radial-gradient(ellipse 60% 50% at 20% 20%, rgba(124,106,247,0.08) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 40% at 80% 80%, rgba(247,106,200,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+
+  /* ── OVERLAY API KEY ── */
+  #overlay {
+    position: fixed; inset: 0;
+    background: rgba(10,10,15,0.95);
+    backdrop-filter: blur(16px);
+    z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  #overlay.hidden { display: none; }
+
+  .key-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 36px 32px;
+    width: 100%; max-width: 400px;
+    display: flex; flex-direction: column; gap: 18px;
+    box-shadow: 0 0 60px rgba(124,106,247,0.12);
+    animation: popIn 0.3s ease;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.95) translateY(10px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .key-card .logo {
+    width: 52px; height: 52px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 18px; font-weight: 700; color: white;
+    box-shadow: 0 0 24px rgba(124,106,247,0.35);
+    margin: 0 auto;
+  }
+  .key-card h2 {
+    text-align: center; font-size: 18px; font-weight: 600;
+  }
+  .key-card p {
+    text-align: center; font-size: 12px; color: var(--muted); line-height: 1.6;
+  }
+  .key-card p a {
+    color: var(--accent); text-decoration: none;
+  }
+  .key-card p a:hover { text-decoration: underline; }
+
+  .key-input-wrap {
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .key-input-wrap label {
+    font-size: 11px; color: var(--muted);
+    font-family: 'Space Mono', monospace; letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .key-input-wrap input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s;
+    letter-spacing: 0.03em;
+  }
+  .key-input-wrap input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(124,106,247,0.1);
+  }
+  .key-input-wrap input::placeholder { color: var(--muted); }
+
+  #key-error {
+    font-size: 12px; color: #f87171;
+    text-align: center; display: none;
+  }
+
+  .btn-primary {
+    padding: 13px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 10px;
+    color: white; font-family: 'Sora', sans-serif;
+    font-size: 14px; font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    box-shadow: 0 0 16px rgba(124,106,247,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 24px rgba(124,106,247,0.5); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .key-note {
+    font-size: 10px; color: var(--muted);
+    text-align: center; font-family: 'Space Mono', monospace;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position: relative; z-index: 10;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 12px;
+    background: rgba(10,10,15,0.8);
+    backdrop-filter: blur(12px);
+  }
+  .h-logo {
+    width: 32px; height: 32px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px; font-weight: 700; color: white;
+    box-shadow: 0 0 12px rgba(124,106,247,0.35);
+  }
+  .h-info h1 { font-size: 14px; font-weight: 600; }
+  .h-info span { font-size: 10px; color: var(--muted); font-family: 'Space Mono', monospace; }
+  .h-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .status-dot {
+    width: 7px; height: 7px; background: #4ade80;
+    border-radius: 50%; box-shadow: 0 0 8px #4ade80;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.4} }
+  #change-key {
+    font-size: 10px; color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    background: none; border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 8px;
+    cursor: pointer; color: var(--muted);
+    transition: all 0.2s;
+  }
+  #change-key:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── CHAT ── */
+  #chat {
+    position: relative; z-index: 5;
+    flex: 1; overflow-y: auto;
+    padding: 20px 16px;
+    display: flex; flex-direction: column; gap: 14px;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+  #chat::-webkit-scrollbar { width: 4px; }
+  #chat::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  .msg {
+    display: flex; gap: 9px;
+    max-width: 84%;
+    animation: fadeUp 0.22s ease forwards;
+  }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .msg.ai { align-self: flex-start; }
+
+  .avatar {
+    width: 28px; height: 28px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace;
+    font-size: 9px; font-weight: 700; flex-shrink: 0; margin-top: 2px;
+  }
+  .msg.user .avatar {
+    background: #1a1730; color: var(--accent);
+    border: 1px solid rgba(124,106,247,0.3);
+  }
+  .msg.ai .avatar {
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    color: white; box-shadow: 0 0 8px rgba(124,106,247,0.3);
+  }
+
+  .bubble {
+    padding: 10px 14px; border-radius: 13px;
+    font-size: 13.5px; line-height: 1.65;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.user .bubble {
+    background: var(--user-bg);
+    border: 1px solid rgba(124,106,247,0.2);
+    border-top-right-radius: 4px; color: #d4d0f0;
+  }
+  .msg.ai .bubble {
+    background: var(--ai-bg);
+    border: 1px solid var(--border);
+    border-top-left-radius: 4px; color: var(--text);
+  }
+
+  .typing-dots span {
+    display: inline-block; width: 6px; height: 6px;
+    background: var(--accent); border-radius: 50%;
+    margin: 0 2px;
+    animation: blink 1.2s ease-in-out infinite;
+  }
+  .typing-dots span:nth-child(2){animation-delay:0.2s}
+  .typing-dots span:nth-child(3){animation-delay:0.4s}
+  @keyframes blink{0%,80%,100%{opacity:0.2;transform:scale(0.8)}40%{opacity:1;transform:scale(1)}}
+
+  /* Welcome */
+  .welcome {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 10px; text-align: center; padding: 40px 20px;
+  }
+  .welcome .big-logo {
+    width: 60px; height: 60px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Space Mono', monospace; font-size: 20px; font-weight: 700; color: white;
+    box-shadow: 0 0 36px rgba(124,106,247,0.3); margin-bottom: 6px;
+  }
+  .welcome h2 { font-size: 18px; font-weight: 600; }
+  .welcome p { font-size: 12px; color: var(--muted); max-width: 260px; line-height: 1.6; }
+  .suggestions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: center; margin-top: 6px; }
+  .sug-btn {
+    padding: 7px 13px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 20px;
+    font-size: 11.5px; font-family: 'Sora', sans-serif;
+    color: var(--muted); cursor: pointer; transition: all 0.2s;
+  }
+  .sug-btn:hover { border-color: var(--accent); color: var(--accent); background: rgba(124,106,247,0.08); }
+
+  /* Input */
+  footer {
+    position: relative; z-index: 10;
+    padding: 14px 16px;
+    border-top: 1px solid var(--border);
+    background: rgba(10,10,15,0.85);
+    backdrop-filter: blur(12px);
+  }
+  .input-row {
+    display: flex; gap: 9px; align-items: flex-end;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 13px; padding: 9px 11px; transition: border-color 0.2s;
+  }
+  .input-row:focus-within { border-color: rgba(124,106,247,0.4); box-shadow: 0 0 20px rgba(124,106,247,0.1); }
+  #input {
+    flex: 1; background: transparent; border: none; outline: none;
+    color: var(--text); font-family: 'Sora', sans-serif;
+    font-size: 13.5px; resize: none; max-height: 120px; line-height: 1.5;
+  }
+  #input::placeholder { color: var(--muted); }
+  #send {
+    width: 34px; height: 34px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: 9px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: all 0.2s;
+    box-shadow: 0 0 10px rgba(124,106,247,0.3);
+  }
+  #send:hover { transform: scale(1.06); box-shadow: 0 0 18px rgba(124,106,247,0.5); }
+  #send:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  #send svg { width: 15px; height: 15px; fill: white; }
+  .footer-note { text-align: center; font-size: 10px; color: var(--muted); margin-top: 7px; font-family: 'Space Mono', monospace; }
+
+  .error-bubble {
+    background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3);
+    color: #fca5a5; padding: 9px 13px; border-radius: 10px; font-size: 12.5px;
+  }
+</style>
+</head>
+<body>
+
+<!-- OVERLAY: Input API Key -->
+<div id="overlay">
+  <div class="key-card">
+    <div class="logo">DZ</div>
+    <h2>Masukkan API Key</h2>
+    <p>Butuh Anthropic API key untuk menjalankan AI ini.<br/>
+      Dapatkan di <a href="https://console.anthropic.com/keys" target="_blank">console.anthropic.com</a>
+    </p>
+    <div class="key-input-wrap">
+      <label>Anthropic API Key</label>
+      <input type="password" id="key-input" placeholder="sk-ant-api03-..." autocomplete="off"/>
+    </div>
+    <div id="key-error">⚠️ API key tidak valid atau tidak aktif.</div>
+    <button class="btn-primary" id="key-submit" onclick="submitKey()">Verifikasi & Mulai Chat</button>
+    <div class="key-note">🔒 Key disimpan di browser (localStorage), tidak dikirim ke server manapun selain Anthropic.</div>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header>
+  <div class="h-logo">DZ</div>
+  <div class="h-info">
+    <h1>DaFz AI</h1>
+    <span>powered by Claude</span>
+  </div>
+  <div class="h-right">
+    <div class="status-dot"></div>
+    <button id="change-key" onclick="changeKey()">Ganti Key</button>
+  </div>
+</header>
+
+<!-- CHAT -->
+<div id="chat">
+  <div class="welcome" id="welcome">
+    <div class="big-logo">DZ</div>
+    <h2>Halo! Ada yang bisa dibantu?</h2>
+    <p>API key aktif. Ketik pertanyaan apapun di bawah.</p>
+    <div class="suggestions">
+      <button class="sug-btn" onclick="sendSuggestion(this)">Apa itu Roblox Studio?</button>
+      <button class="sug-btn" onclick="sendSuggestion(this)">Cara buat GUI di Roblox</button>
+      <button class="sug-btn" onclick="sendSuggestion(this)">Ceritain lelucon lucu</button>
+      <button class="sug-btn" onclick="sendSuggestion(this)">Apa itu AI?</button>
+    </div>
+  </div>
+</div>
+
+<!-- INPUT -->
+<footer>
+  <div class="input-row">
+    <textarea id="input" placeholder="Ketik pesan..." rows="1"></textarea>
+    <button id="send" onclick="sendMessage()">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+  <div class="footer-note">DaFz AI · Claude Sonnet · Key tersimpan lokal</div>
+</footer>
+
+<script>
+const overlay = document.getElementById('overlay');
+const keyInput = document.getElementById('key-input');
+const keyError = document.getElementById('key-error');
+const keySubmit = document.getElementById('key-submit');
+const chat = document.getElementById('chat');
+const input = document.getElementById('input');
+const sendBtn = document.getElementById('send');
+const welcome = document.getElementById('welcome');
+
+let apiKey = '';
+let history = [];
+let isLoading = false;
+
+// ── INIT: cek localStorage ──
+window.addEventListener('load', () => {
+  const saved = localStorage.getItem('dafz_api_key');
+  if (saved) {
+    apiKey = saved;
+    overlay.classList.add('hidden');
+  }
+});
+
+// ── SUBMIT KEY ──
+async function submitKey() {
+  const val = keyInput.value.trim();
+  if (!val.startsWith('sk-ant-')) {
+    showKeyError('Format key salah. Harus diawali dengan sk-ant-');
+    return;
+  }
+  keySubmit.disabled = true;
+  keySubmit.textContent = 'Memeriksa...';
+  keyError.style.display = 'none';
+
+  // Cek dengan request kecil
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': val,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 10,
+        messages: [{ role: 'user', content: 'hi' }]
+      })
+    });
+
+    if (res.status === 401) {
+      showKeyError('API key tidak valid atau tidak aktif.');
+      return;
+    }
+    if (!res.ok && res.status !== 200) {
+      // status lain (400, 529, dll) artinya key valid tapi ada issue lain
+      // tetap anggap valid kalau bukan 401
+      if (res.status === 400) {
+        // key valid
+      }
+    }
+
+    // Key valid
+    apiKey = val;
+    localStorage.setItem('dafz_api_key', val);
+    overlay.classList.add('hidden');
+
+  } catch (e) {
+    showKeyError('Gagal konek. Cek koneksi internet kamu.');
+  }
+
+  keySubmit.disabled = false;
+  keySubmit.textContent = 'Verifikasi & Mulai Chat';
+}
+
+function showKeyError(msg) {
+  keyError.textContent = '⚠️ ' + msg;
+  keyError.style.display = 'block';
+  keySubmit.disabled = false;
+  keySubmit.textContent = 'Verifikasi & Mulai Chat';
+}
+
+function changeKey() {
+  localStorage.removeItem('dafz_api_key');
+  apiKey = '';
+  history = [];
+  chat.innerHTML = '';
+  chat.appendChild(welcome);
+  welcome.style.display = 'flex';
+  keyInput.value = '';
+  keyError.style.display = 'none';
+  overlay.classList.remove('hidden');
+}
+
+// ── CHAT ──
+input.addEventListener('input', () => {
+  input.style.height = 'auto';
+  input.style.height = Math.min(input.scrollHeight, 120) + 'px';
+});
+input.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+});
+keyInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') submitKey();
+});
+
+function sendSuggestion(btn) {
+  input.value = btn.textContent;
+  sendMessage();
+}
+
+function appendMsg(role, text, loading = false) {
+  const div = document.createElement('div');
+  div.className = `msg ${role}`;
+  const av = document.createElement('div');
+  av.className = 'avatar';
+  av.textContent = role === 'user' ? 'YO' : 'DZ';
+  const bubble = document.createElement('div');
+  bubble.className = 'bubble';
+  if (loading) {
+    bubble.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+  } else {
+    bubble.textContent = text;
+  }
+  div.appendChild(av);
+  div.appendChild(bubble);
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return bubble;
+}
+
+async function sendMessage() {
+  const text = input.value.trim();
+  if (!text || isLoading || !apiKey) return;
+
+  if (welcome) welcome.style.display = 'none';
+
+  appendMsg('user', text);
+  history.push({ role: 'user', content: text });
+
+  input.value = '';
+  input.style.height = 'auto';
+  isLoading = true;
+  sendBtn.disabled = true;
+
+  const loadBubble = appendMsg('ai', '', true);
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system: 'Kamu adalah DaFz AI, asisten cerdas yang membantu menjawab pertanyaan dengan ramah, jelas, dan ringkas dalam Bahasa Indonesia. Kamu dibuat oleh DaFz (Daffa).',
+        messages: history
+      })
+    });
+
+    const data = await res.json();
+
+    if (data.error) {
+      if (data.error.type === 'authentication_error') {
+        loadBubble.innerHTML = '<div class="error-bubble">⚠️ API key tidak valid. Klik "Ganti Key" untuk ganti.</div>';
+        localStorage.removeItem('dafz_api_key');
+      } else {
+        loadBubble.innerHTML = `<div class="error-bubble">⚠️ ${data.error.message}</div>`;
+      }
+      history.pop();
+    } else {
+      const reply = data.content?.[0]?.text || '(kosong)';
+      history.push({ role: 'assistant', content: reply });
+      loadBubble.innerHTML = '';
+      loadBubble.textContent = reply;
+    }
+
+  } catch (e) {
+    loadBubble.innerHTML = `<div class="error-bubble">⚠️ Gagal konek: ${e.message}</div>`;
+    history.pop();
+  }
+
+  isLoading = false;
+  sendBtn.disabled = false;
+  chat.scrollTop = chat.scrollHeight;
+  input.focus();
+}
+</script>
+</body>
+</html>
